@@ -1,0 +1,9 @@
+﻿backend/venv/
+frontend/movie-rating-app/node_modules/
+frontend/movie-rating-app/dist/
+__pycache__/
+*.pyc
+.env
+models/trained/
+models/saved/
+data/raw/

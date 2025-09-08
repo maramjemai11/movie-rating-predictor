@@ -1,0 +1,153 @@
+<!-- Main App Component -->
+<div class="app-container">
+  <header class="app-header">
+    <h1>🎬 Movie Rating Predictor</h1>
+    <p>Predict movie ratings using AI-powered sentiment analysis</p>
+  </header>
+
+  <main class="app-main">
+    <!-- Prediction Form -->
+    <div class="prediction-section">
+      <h2>Enter Movie Review</h2>
+      <form (ngSubmit)="predictRating()" #predictionForm="ngForm">
+        <div class="form-group">
+          <label for="movieTitle">Movie Title:</label>
+          <input 
+            type="text" 
+            id="movieTitle" 
+            name="movieTitle" 
+            [(ngModel)]="movieTitle" 
+            [ngModelOptions]="{ updateOn: 'change' }"
+            placeholder="Enter movie title..."
+            required
+            class="form-control"
+          >
+        </div>
+
+        <div class="form-group">
+          <label for="reviewText">Review Text:</label>
+          <textarea 
+            id="reviewText" 
+            name="reviewText" 
+            [(ngModel)]="reviewText" 
+            [ngModelOptions]="{ updateOn: 'change' }"
+            placeholder="Enter your movie review here..."
+            rows="5"
+            required
+            class="form-control"
+          ></textarea>
+        </div>
+
+        <button 
+          type="submit" 
+          [disabled]="!(movieTitle && movieTitle.trim() && reviewText && reviewText.trim()) || isLoading"
+          class="btn btn-primary"
+        >
+          <span *ngIf="isLoading">🔄 Predicting...</span>
+          <span *ngIf="!isLoading">🔮 Predict Rating</span>
+        </button>
+      </form>
+    </div>
+
+    <!-- Results Section -->
+    <div class="results-section" *ngIf="predictionResult">
+      <h2>Prediction Results</h2>
+      
+      <div class="result-card">
+        <div class="movie-info">
+          <h3>{{ predictionResult.movie }}</h3>
+          <p class="review-text">{{ predictionResult.review }}</p>
+        </div>
+
+        <div class="rating-display">
+          <div class="rating-circle">
+            <span class="rating-number">{{ predictionResult.predicted_rating }}</span>
+            <span class="rating-label">/ 10</span>
+          </div>
+          <div class="rating-description">
+            <p class="rating-text">{{ getRatingDescription(predictionResult.predicted_rating) }}</p>
+            <p class="confidence">Confidence: {{ (predictionResult.confidence * 100).toFixed(1) }}%</p>
+          </div>
+        </div>
+
+        <div class="sentiment-analysis">
+          <h4>Sentiment Analysis</h4>
+          <div class="sentiment-bars">
+            <div class="sentiment-bar">
+              <span class="sentiment-label positive">Positive</span>
+              <div class="bar-container">
+                <div class="bar positive" [style.width.%]="predictionResult.sentiment.positive * 100"></div>
+                <span class="bar-value">{{ (predictionResult.sentiment.positive * 100).toFixed(1) }}%</span>
+              </div>
+            </div>
+            
+            <div class="sentiment-bar">
+              <span class="sentiment-label neutral">Neutral</span>
+              <div class="bar-container">
+                <div class="bar neutral" [style.width.%]="predictionResult.sentiment.neutral * 100"></div>
+                <span class="bar-value">{{ (predictionResult.sentiment.neutral * 100).toFixed(1) }}%</span>
+              </div>
+            </div>
+            
+            <div class="sentiment-bar">
+              <span class="sentiment-label negative">Negative</span>
+              <div class="bar-container">
+                <div class="bar negative" [style.width.%]="predictionResult.sentiment.negative * 100"></div>
+                <span class="bar-value">{{ (predictionResult.sentiment.negative * 100).toFixed(1) }}%</span>
+              </div>
+            </div>
+          </div>
+          
+          <div class="sentiment-summary">
+            <p><strong>Overall Sentiment:</strong> 
+              <span class="sentiment-badge" [ngClass]="'sentiment-' + predictionResult.sentiment.label">
+                {{ predictionResult.sentiment.label | titlecase }}
+              </span>
+            </p>
+            <p><strong>Compound Score:</strong> {{ predictionResult.sentiment.compound_score }}</p>
+          </div>
+        </div>
+
+        <div class="model-info">
+          <p><small>Model used: {{ predictionResult.model_used }}</small></p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Error Section -->
+    <div class="error-section" *ngIf="errorMessage">
+      <div class="error-card">
+        <h3>❌ Error</h3>
+        <p>{{ errorMessage }}</p>
+        <button (click)="clearError()" class="btn btn-secondary">Try Again</button>
+      </div>
+    </div>
+
+    <!-- Statistics Section -->
+    <div class="stats-section">
+      <h2>Model Statistics</h2>
+      <div class="stats-grid" *ngIf="modelStats">
+        <div class="stat-card">
+          <h4>{{ modelStats.total_reviews }}</h4>
+          <p>Total Reviews</p>
+        </div>
+        <div class="stat-card">
+          <h4>{{ modelStats.unique_movies }}</h4>
+          <p>Unique Movies</p>
+        </div>
+        <div class="stat-card">
+          <h4>{{ modelStats.rating_correlation }}</h4>
+          <p>Accuracy Score</p>
+        </div>
+        <div class="stat-card">
+          <h4>{{ modelStats.average_rating }}</h4>
+          <p>Avg Rating</p>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer class="app-footer">
+    <p>Powered by AI & Machine Learning | Built with Angular & Flask</p>
+  </footer>
+</div>

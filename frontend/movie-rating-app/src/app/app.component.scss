@@ -1,0 +1,409 @@
+/* Main App Styles */
+.app-container {
+  min-height: 100vh;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.app-header {
+  text-align: center;
+  padding: 2rem 1rem;
+  color: white;
+  
+  h1 {
+    font-size: 3rem;
+    margin: 0;
+    text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+  }
+  
+  p {
+    font-size: 1.2rem;
+    margin: 0.5rem 0 0 0;
+    opacity: 0.9;
+  }
+}
+
+.app-main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 1rem 2rem 1rem;
+}
+
+/* Prediction Section */
+.prediction-section {
+  background: white;
+  border-radius: 15px;
+  padding: 2rem;
+  margin-bottom: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+  
+  h2 {
+    color: #333;
+    margin-bottom: 1.5rem;
+    text-align: center;
+  }
+}
+
+.form-group {
+  margin-bottom: 1.5rem;
+  
+  label {
+    display: block;
+    margin-bottom: 0.5rem;
+    font-weight: 600;
+    color: #555;
+  }
+}
+
+.form-control {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #e1e5e9;
+  border-radius: 8px;
+  font-size: 1rem;
+  transition: border-color 0.3s ease;
+  
+  &:focus {
+    outline: none;
+    border-color: #667eea;
+    box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+  }
+  
+  &::placeholder {
+    color: #999;
+  }
+}
+
+.btn {
+  padding: 0.75rem 2rem;
+  border: none;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  
+  &.btn-primary {
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white;
+    
+    &:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+    }
+    
+    &:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+  }
+  
+  &.btn-secondary {
+    background: #6c757d;
+    color: white;
+    
+    &:hover {
+      background: #5a6268;
+    }
+  }
+}
+
+/* Results Section */
+.results-section {
+  margin-bottom: 2rem;
+  
+  h2 {
+    color: white;
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+}
+
+.result-card {
+  background: white;
+  border-radius: 15px;
+  padding: 2rem;
+  box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+
+.movie-info {
+  margin-bottom: 2rem;
+  
+  h3 {
+    color: #333;
+    margin-bottom: 1rem;
+    font-size: 1.5rem;
+  }
+  
+  .review-text {
+    color: #666;
+    font-style: italic;
+    line-height: 1.6;
+    padding: 1rem;
+    background: #f8f9fa;
+    border-radius: 8px;
+    border-left: 4px solid #667eea;
+  }
+}
+
+.rating-display {
+  display: flex;
+  align-items: center;
+  gap: 2rem;
+  margin-bottom: 2rem;
+  padding: 1.5rem;
+  background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+  border-radius: 12px;
+}
+
+.rating-circle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  box-shadow: 0 5px 15px rgba(102, 126, 234, 0.3);
+  
+  .rating-number {
+    font-size: 2.5rem;
+    font-weight: bold;
+    line-height: 1;
+  }
+  
+  .rating-label {
+    font-size: 1rem;
+    opacity: 0.9;
+  }
+}
+
+.rating-description {
+  flex: 1;
+  
+  .rating-text {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: #333;
+    margin: 0 0 0.5rem 0;
+  }
+  
+  .confidence {
+    color: #666;
+    font-size: 1rem;
+    margin: 0;
+  }
+}
+
+/* Sentiment Analysis */
+.sentiment-analysis {
+  margin-bottom: 2rem;
+  
+  h4 {
+    color: #333;
+    margin-bottom: 1rem;
+  }
+}
+
+.sentiment-bars {
+  margin-bottom: 1.5rem;
+}
+
+.sentiment-bar {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1rem;
+  
+  .sentiment-label {
+    width: 80px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    
+    &.positive { color: #28a745; }
+    &.neutral { color: #ffc107; }
+    &.negative { color: #dc3545; }
+  }
+  
+  .bar-container {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    
+    .bar {
+      height: 20px;
+      border-radius: 10px;
+      transition: width 0.5s ease;
+      
+      &.positive { background: linear-gradient(90deg, #28a745, #20c997); }
+      &.neutral { background: linear-gradient(90deg, #ffc107, #fd7e14); }
+      &.negative { background: linear-gradient(90deg, #dc3545, #e83e8c); }
+    }
+    
+    .bar-value {
+      font-weight: 600;
+      font-size: 0.9rem;
+      color: #666;
+      min-width: 40px;
+    }
+  }
+}
+
+.sentiment-summary {
+  padding: 1rem;
+  background: #f8f9fa;
+  border-radius: 8px;
+  
+  p {
+    margin: 0.5rem 0;
+    color: #333;
+  }
+}
+
+.sentiment-badge {
+  padding: 0.25rem 0.75rem;
+  border-radius: 20px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  
+  &.sentiment-positive {
+    background: #d4edda;
+    color: #155724;
+  }
+  
+  &.sentiment-neutral {
+    background: #fff3cd;
+    color: #856404;
+  }
+  
+  &.sentiment-negative {
+    background: #f8d7da;
+    color: #721c24;
+  }
+}
+
+.model-info {
+  text-align: center;
+  padding-top: 1rem;
+  border-top: 1px solid #e9ecef;
+  
+  small {
+    color: #666;
+  }
+}
+
+/* Error Section */
+.error-section {
+  margin-bottom: 2rem;
+}
+
+.error-card {
+  background: #f8d7da;
+  border: 1px solid #f5c6cb;
+  border-radius: 8px;
+  padding: 1.5rem;
+  text-align: center;
+  
+  h3 {
+    color: #721c24;
+    margin-bottom: 1rem;
+  }
+  
+  p {
+    color: #721c24;
+    margin-bottom: 1rem;
+  }
+}
+
+/* Statistics Section */
+.stats-section {
+  margin-bottom: 2rem;
+  
+  h2 {
+    color: white;
+    text-align: center;
+    margin-bottom: 1.5rem;
+  }
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.stat-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1.5rem;
+  text-align: center;
+  box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+  
+  h4 {
+    font-size: 2rem;
+    color: #667eea;
+    margin: 0 0 0.5rem 0;
+    font-weight: bold;
+  }
+  
+  p {
+    color: #666;
+    margin: 0;
+    font-weight: 600;
+  }
+}
+
+/* Footer */
+.app-footer {
+  text-align: center;
+  padding: 2rem;
+  color: white;
+  opacity: 0.8;
+  
+  p {
+    margin: 0;
+  }
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .app-header h1 {
+    font-size: 2rem;
+  }
+  
+  .rating-display {
+    flex-direction: column;
+    text-align: center;
+    gap: 1rem;
+  }
+  
+  .rating-circle {
+    width: 100px;
+    height: 100px;
+    
+    .rating-number {
+      font-size: 2rem;
+    }
+  }
+  
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .app-main {
+    padding: 0 0.5rem 2rem 0.5rem;
+  }
+  
+  .prediction-section,
+  .result-card {
+    padding: 1.5rem;
+  }
+  
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
