@@ -32,7 +32,8 @@ Terminal 1 – Backend (Flask)
 
 ```powershell
 cd C:\Users\maram\Desktop\movie-rating-predicter\backend
-.\n+venv\Scripts\Activate.ps1
+# Activate the project's venv (path may vary). Example:
+.\venv\Scripts\Activate.ps1
 python app.py
 ```
 
@@ -106,6 +107,10 @@ Development Notes
 - Angular zoneless change detection is enabled in `frontend/movie-rating-app/src/app/app.config.ts` via `provideZonelessChangeDetection()`.
   - Because of this, components must manually trigger change detection after async operations.
   - `AppComponent` injects `ChangeDetectorRef` and calls `markForCheck()` and `detectChanges()` after HTTP responses.
+
+Missing model artifacts
+
+- The `models/saved/` and `models/trained/` folders are empty in this repository by default. The backend will fall back to a sentiment-based heuristic if trained model files are not present so you can run and test the API without large model artifacts.
 
 Troubleshooting
 ---------------

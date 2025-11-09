@@ -45,21 +45,36 @@ class FeatureExtractor:
     
     def extract_text_features(self, texts: List[str]) -> np.ndarray:
         """Extract TF-IDF features from text"""
-        if not self.is_fitted:
-            tfidf_features = self.tfidf_vectorizer.fit_transform(texts)
-        else:
-            tfidf_features = self.tfidf_vectorizer.transform(texts)
-        
-        return tfidf_features.toarray()
+        try:
+            if not self.is_fitted:
+                # If the corpus is very small, adjust min_df to avoid errors
+                if len(texts) < getattr(self.tfidf_vectorizer, 'min_df', 1):
+                    # set min_df to 1 temporarily
+                    self.tfidf_vectorizer.min_df = 1
+                tfidf_features = self.tfidf_vectorizer.fit_transform(texts)
+            else:
+                tfidf_features = self.tfidf_vectorizer.transform(texts)
+
+            return tfidf_features.toarray()
+        except ValueError as e:
+            # Handle common scikit error when min_df > n_samples
+            logger.warning(f"TF-IDF extraction failed: {e}; returning empty TF-IDF feature set")
+            return np.zeros((len(texts), 0))
     
     def extract_count_features(self, texts: List[str]) -> np.ndarray:
         """Extract count-based features from text"""
-        if not self.is_fitted:
-            count_features = self.count_vectorizer.fit_transform(texts)
-        else:
-            count_features = self.count_vectorizer.transform(texts)
-        
-        return count_features.toarray()
+        try:
+            if not self.is_fitted:
+                if len(texts) < getattr(self.count_vectorizer, 'min_df', 1):
+                    self.count_vectorizer.min_df = 1
+                count_features = self.count_vectorizer.fit_transform(texts)
+            else:
+                count_features = self.count_vectorizer.transform(texts)
+
+            return count_features.toarray()
+        except ValueError as e:
+            logger.warning(f"Count-vector extraction failed: {e}; returning empty count feature set")
+            return np.zeros((len(texts), 0))
     
     def extract_linguistic_features(self, df: pd.DataFrame) -> np.ndarray:
         """Extract linguistic features from the dataframe"""

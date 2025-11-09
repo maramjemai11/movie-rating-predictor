@@ -17,6 +17,7 @@ sys.path.append(os.path.join(os.path.dirname(__file__), 'app'))
 from services.data_preprocessor import MovieDataPreprocessor
 from services.feature_extractor import FeatureExtractor
 from services.model_trainer import ModelTrainer
+from services.sentiment_predictor import SentimentPredictor
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
@@ -30,16 +31,18 @@ CORS(app)  # Enable CORS for frontend communication
 preprocessor = None
 feature_extractor = None
 model_trainer = None
+sentiment_predictor = None
 
 def load_models():
     """Load the trained models and preprocessors"""
-    global preprocessor, feature_extractor, model_trainer
+    global preprocessor, feature_extractor, model_trainer, sentiment_predictor
     
     try:
         # Initialize components
         preprocessor = MovieDataPreprocessor()
         feature_extractor = FeatureExtractor(max_features=500)
         model_trainer = ModelTrainer()
+        sentiment_predictor = SentimentPredictor()
         
         # Load the feature extractor vectorizers
         feature_extractor.load_vectorizers()
@@ -66,6 +69,60 @@ def health_check():
         'status': 'healthy',
         'message': 'Movie Rating Prediction API is running'
     })
+
+@app.route('/predict/sentiment', methods=['POST'])
+def predict_sentiment():
+    """
+    Predict sentiment from review text using TF-IDF + LogReg model.
+    Expected JSON: {"text": "review text"}
+    """
+    try:
+        data = request.get_json()
+        
+        if not data or 'text' not in data:
+            return jsonify({
+                'error': 'Missing required field: text'
+            }), 400
+        
+        text = data['text']
+        
+        if not text.strip():
+            return jsonify({
+                'error': 'Text cannot be empty'
+            }), 400
+        
+        # If sentiment predictor not loaded, return error
+        if sentiment_predictor is None:
+            return jsonify({
+                'error': 'Sentiment model not loaded. Run train_imdb.py first.'
+            }), 503
+        
+        try:
+            label, confidence = sentiment_predictor.predict(text)
+            
+            return jsonify({
+                'text': text,
+                'sentiment': {
+                    'label': label,
+                    'confidence': round(confidence, 3)
+                },
+                'model': 'tfidf_logreg'
+            })
+            
+        except Exception as e:
+            logger.error(f"Error predicting sentiment: {e}")
+            return jsonify({
+                'error': 'Sentiment prediction failed',
+                'details': str(e)
+            }), 500
+            
+    except Exception as e:
+        logger.error(f"Error in sentiment endpoint: {e}")
+        return jsonify({
+            'error': 'Internal server error',
+            'details': str(e)
+        }), 500
+
 
 @app.route('/predict', methods=['POST'])
 def predict_rating():
@@ -102,29 +159,53 @@ def predict_rating():
         
         # Preprocess the review
         processed_df = preprocessor.preprocess_dataset(review_df)
-        
-        # Extract features
-        features, _, _ = feature_extractor.extract_all_features(processed_df)
-        
-        # Get prediction from the best model (heuristic for short texts)
+        # Extract features (may fail or produce no vectorized features if vectorizers are missing)
+        try:
+            features, _, _ = feature_extractor.extract_all_features(processed_df)
+        except Exception as e:
+            logger.warning(f"Feature extraction failed, falling back to sentiment-only: {e}")
+            features = None
+
+        # Get prediction from the best model (heuristic for short texts or missing models)
         word_count = int(processed_df.iloc[0]['word_count']) if 'word_count' in processed_df.columns else 0
+
+        use_sentiment_fallback = False
         if word_count and word_count < 6:
-            # Use sentiment-based mapping for very short reviews where feature vectors are sparse
+            use_sentiment_fallback = True
+
+        # If we don't have a trained model or the feature vector is missing, fallback
+        if not model_trainer or not getattr(model_trainer, 'model_scores', {}) or features is None:
+            use_sentiment_fallback = True
+
+        if use_sentiment_fallback:
             predicted_rating = preprocessor.map_sentiment_to_rating(processed_df.iloc[0]['sentiment_scores'])
         else:
-            predicted_rating = model_trainer.predict_rating(features[0])
+            try:
+                predicted_rating = model_trainer.predict_rating(features[0])
+            except Exception as e:
+                logger.warning(f"Model prediction failed, falling back to sentiment-only: {e}")
+                predicted_rating = preprocessor.map_sentiment_to_rating(processed_df.iloc[0]['sentiment_scores'])
         
         # Get sentiment information
         sentiment_scores = processed_df.iloc[0]['sentiment_scores']
         sentiment_compound = processed_df.iloc[0]['sentiment_compound']
         
-        # Determine sentiment label
-        if sentiment_compound >= 0.1:
-            sentiment_label = 'positive'
-        elif sentiment_compound <= -0.1:
-            sentiment_label = 'negative'
-        else:
-            sentiment_label = 'neutral'
+        # Use TF-IDF sentiment model if available, fallback to compound score
+        sentiment_label = 'neutral'
+        sentiment_confidence = abs(sentiment_compound)
+        
+        if sentiment_predictor is not None:
+            try:
+                sentiment_label, sentiment_confidence = sentiment_predictor.predict(review_text)
+            except Exception as e:
+                logger.warning(f"TF-IDF sentiment prediction failed, using VADER: {e}")
+                # Use VADER compound score for sentiment
+                if sentiment_compound >= 0.1:
+                    sentiment_label = 'positive'
+                elif sentiment_compound <= -0.1:
+                    sentiment_label = 'negative'
+                else:
+                    sentiment_label = 'neutral'
         
         # Prepare response
         response = {
@@ -133,13 +214,17 @@ def predict_rating():
             'predicted_rating': predicted_rating,
             'sentiment': {
                 'label': sentiment_label,
+                'confidence': round(sentiment_confidence, 3),
                 'compound_score': round(sentiment_compound, 3),
                 'positive': round(sentiment_scores['pos'], 3),
                 'negative': round(sentiment_scores['neg'], 3),
                 'neutral': round(sentiment_scores['neu'], 3)
             },
             'confidence': round(abs(sentiment_compound), 3),
-            'model_used': model_trainer.best_model
+            'models': {
+                'rating': model_trainer.best_model,
+                'sentiment': 'tfidf_logreg' if sentiment_predictor is not None else 'vader'
+            }
         }
         
         logger.info(f"Prediction completed: {predicted_rating}/10")
@@ -195,12 +280,28 @@ def predict_batch():
             try:
                 # Preprocess and predict
                 processed_df = preprocessor.preprocess_dataset(review_df)
-                features, _, _ = feature_extractor.extract_all_features(processed_df)
+
+                try:
+                    features, _, _ = feature_extractor.extract_all_features(processed_df)
+                except Exception as e:
+                    logger.warning(f"Feature extraction failed for batch item {i}, falling back to sentiment-only: {e}")
+                    features = None
+
                 wc = int(processed_df.iloc[0]['word_count']) if 'word_count' in processed_df.columns else 0
+                use_sentiment = False
                 if wc and wc < 6:
+                    use_sentiment = True
+                if not model_trainer or not getattr(model_trainer, 'model_scores', {}) or features is None:
+                    use_sentiment = True
+
+                if use_sentiment:
                     predicted_rating = preprocessor.map_sentiment_to_rating(processed_df.iloc[0]['sentiment_scores'])
                 else:
-                    predicted_rating = model_trainer.predict_rating(features[0])
+                    try:
+                        predicted_rating = model_trainer.predict_rating(features[0])
+                    except Exception as e:
+                        logger.warning(f"Prediction failed for batch item {i}, falling back to sentiment-only: {e}")
+                        predicted_rating = preprocessor.map_sentiment_to_rating(processed_df.iloc[0]['sentiment_scores'])
                 
                 sentiment_scores = processed_df.iloc[0]['sentiment_scores']
                 sentiment_compound = processed_df.iloc[0]['sentiment_compound']
@@ -247,11 +348,19 @@ def get_model_info():
     """Get information about the loaded models"""
     try:
         return jsonify({
-            'best_model': model_trainer.best_model,
-            'available_models': list(model_trainer.models.keys()),
-            'feature_extractor': {
-                'max_features': feature_extractor.max_features,
-                'ngram_range': feature_extractor.ngram_range
+            'rating': {
+                'best_model': model_trainer.best_model,
+                'available_models': list(model_trainer.models.keys()),
+                'feature_extractor': {
+                    'max_features': feature_extractor.max_features,
+                    'ngram_range': feature_extractor.ngram_range
+                }
+            },
+            'sentiment': {
+                'model': 'tfidf_logreg' if sentiment_predictor is not None else None,
+                'vectorizer': 'tfidf' if sentiment_predictor is not None else None,
+                'max_features': 20000 if sentiment_predictor is not None else None,
+                'fallback': 'vader'
             },
             'preprocessor': {
                 'sentiment_analyzer': 'VADER',
@@ -296,10 +405,13 @@ def get_stats():
         }), 500
 
 if __name__ == '__main__':
-    # Load models on startup
+    # Try to load models on startup. If models or vectorizers are missing
+    # we fall back to a sentiment-only heuristic so the API can still run
+    # for development and demos.
     if load_models():
-        logger.info("Starting Movie Rating Prediction API...")
-        app.run(debug=True, host='0.0.0.0', port=5000)
+        logger.info("Models loaded — starting Movie Rating Prediction API...")
     else:
-        logger.error("Failed to load models. Exiting...")
-        sys.exit(1)
+        logger.warning("Models/vectorizers not fully available. Starting API in degraded mode (sentiment-only fallback).")
+
+    # Start the app regardless of model load success so demo/ping endpoints work.
+    app.run(debug=True, host='0.0.0.0', port=5000)

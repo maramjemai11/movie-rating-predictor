@@ -11,19 +11,31 @@ from bs4 import BeautifulSoup
 import json
 from typing import List, Dict, Optional
 import logging
+import shutil
+from urllib.parse import urlparse
 
 # Set up logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 class MovieDataCollector:
-    """Collects movie review data from various sources"""
-    
-    def __init__(self, data_dir: str = "../../data"):
+    """Collects movie review data from various sources
+
+    By default the collector uses a project-local `data/` folder (located at the
+    repository root). This avoids relative-path confusion when running scripts
+    from the `backend/` directory.
+    """
+
+    def __init__(self, data_dir: str = None):
+        if data_dir is None:
+            # Resolve project root relative to this file (backend/app/services/...)
+            project_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
+            data_dir = os.path.join(project_root, 'data')
+
         self.data_dir = data_dir
         self.raw_dir = os.path.join(data_dir, "raw")
         self.processed_dir = os.path.join(data_dir, "processed")
-        
+
         # Create directories if they don't exist
         os.makedirs(self.raw_dir, exist_ok=True)
         os.makedirs(self.processed_dir, exist_ok=True)
@@ -80,6 +92,63 @@ class MovieDataCollector:
         logger.info(f"Dataset saved to: {file_path}")
         
         return file_path
+
+    def import_dataset(self, source_path: str) -> str:
+        """Copy a local CSV dataset into the raw data directory and return the new path.
+
+        The function will validate the file exists and has a .csv extension. It does not
+        perform content validation beyond attempting to read with pandas.
+        """
+        try:
+            if not os.path.exists(source_path):
+                raise FileNotFoundError(f"Source file not found: {source_path}")
+
+            if not source_path.lower().endswith('.csv'):
+                raise ValueError("Only CSV files are supported for import at this time.")
+
+            dest_path = os.path.join(self.raw_dir, os.path.basename(source_path))
+            shutil.copy2(source_path, dest_path)
+
+            # Quick read to ensure it's parseable
+            pd.read_csv(dest_path, nrows=5)
+
+            logger.info(f"Imported dataset to: {dest_path}")
+            return dest_path
+        except Exception as e:
+            logger.error(f"Error importing dataset: {e}")
+            raise
+
+    def download_csv(self, url: str, filename: Optional[str] = None, timeout: int = 30) -> str:
+        """Download a CSV from a direct URL into the raw directory.
+
+        Note: This supports direct CSV links (e.g., raw GitHub URLs). It does not
+        support sites that require scraping or API auth (e.g., Kaggle) unless you
+        provide an authenticated URL.
+        """
+        try:
+            if not filename:
+                path = urlparse(url).path
+                filename = os.path.basename(path) or 'downloaded_dataset.csv'
+
+            dest_path = os.path.join(self.raw_dir, filename)
+
+            logger.info(f"Downloading dataset from {url} to {dest_path}...")
+            resp = requests.get(url, stream=True, timeout=timeout)
+            resp.raise_for_status()
+
+            with open(dest_path, 'wb') as fh:
+                for chunk in resp.iter_content(chunk_size=8192):
+                    if chunk:
+                        fh.write(chunk)
+
+            # Quick parse check
+            pd.read_csv(dest_path, nrows=5)
+
+            logger.info(f"Downloaded dataset to: {dest_path}")
+            return dest_path
+        except Exception as e:
+            logger.error(f"Error downloading CSV: {e}")
+            raise
     
     def load_dataset(self, file_path: str) -> pd.DataFrame:
         """Load dataset from file"""
@@ -91,6 +160,93 @@ class MovieDataCollector:
             logger.error(f"Error loading dataset: {e}")
             return pd.DataFrame()
     
+    def import_imdb_dataset(self, imdb_dir: str = None) -> pd.DataFrame:
+        """Import and process the IMDB dataset.
+        
+        Args:
+            imdb_dir: Path to the extracted IMDB dataset directory. If None,
+                     looks in the backend directory.
+        
+        Returns:
+            DataFrame containing processed reviews and ratings
+        """
+        if imdb_dir is None:
+            # Look in backend directory by default
+            backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+            imdb_dir = os.path.join(backend_dir, 'aclImdb')
+        
+        if not os.path.exists(imdb_dir):
+            raise FileNotFoundError(f"IMDB dataset directory not found at: {imdb_dir}")
+        
+        logger.info("Processing IMDB dataset...")
+        reviews = []
+        
+        # Process training data
+        for sentiment in ['pos', 'neg']:
+            path = os.path.join(imdb_dir, 'train', sentiment)
+            if not os.path.exists(path):
+                continue
+                
+            # Each file in the directory is a review
+            for filename in os.listdir(path):
+                if not filename.endswith('.txt'):
+                    continue
+                    
+                # Rating is encoded in filename (pattern: '<id>_<rating>.txt').
+                # Use rsplit to be robust to IDs containing underscores.
+                try:
+                    rating_str = filename.rsplit('_', 1)[1].split('.')[0]
+                    rating = int(rating_str)
+                except Exception:
+                    # If parsing fails, set rating to None and continue.
+                    rating = None
+                
+                with open(os.path.join(path, filename), 'r', encoding='utf-8') as f:
+                    review = f.read().strip()
+                
+                reviews.append({
+                    'review': review,
+                    'rating': rating,
+                    'sentiment': 'positive' if sentiment == 'pos' else 'negative',
+                    'split': 'train'
+                })
+        
+        # Process test data
+        for sentiment in ['pos', 'neg']:
+            path = os.path.join(imdb_dir, 'test', sentiment)
+            if not os.path.exists(path):
+                continue
+                
+            for filename in os.listdir(path):
+                if not filename.endswith('.txt'):
+                    continue
+                    
+                try:
+                    rating_str = filename.rsplit('_', 1)[1].split('.')[0]
+                    rating = int(rating_str)
+                except Exception:
+                    rating = None
+                
+                with open(os.path.join(path, filename), 'r', encoding='utf-8') as f:
+                    review = f.read().strip()
+                
+                reviews.append({
+                    'review': review,
+                    'rating': rating,
+                    'sentiment': 'positive' if sentiment == 'pos' else 'negative',
+                    'split': 'test'
+                })
+        
+        df = pd.DataFrame(reviews)
+        
+        # Save to processed directory
+        output_path = os.path.join(self.processed_dir, 'imdb_reviews.csv')
+        df.to_csv(output_path, index=False)
+        logger.info(f"Saved processed IMDB dataset to: {output_path}")
+        logger.info(f"Total reviews processed: {len(df)}")
+        
+        return df
+
     def get_dataset_info(self, df: pd.DataFrame) -> Dict:
         """Get basic information about the dataset"""
         info = {
@@ -98,7 +254,8 @@ class MovieDataCollector:
             "unique_movies": df['movie'].nunique() if 'movie' in df.columns else 0,
             "rating_distribution": df['rating'].value_counts().to_dict() if 'rating' in df.columns else {},
             "sentiment_distribution": df['sentiment'].value_counts().to_dict() if 'sentiment' in df.columns else {},
-            "columns": list(df.columns)
+            "columns": list(df.columns),
+            "split_distribution": df['split'].value_counts().to_dict() if 'split' in df.columns else {}
         }
         return info
 

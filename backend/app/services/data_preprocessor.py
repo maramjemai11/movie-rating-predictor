@@ -120,23 +120,29 @@ class MovieDataPreprocessor:
         Map sentiment scores to numerical rating (1-10)
         """
         compound_score = sentiment_scores['compound']
+        neg_score = sentiment_scores['neg']
         
-        # Map compound score (-1 to 1) to rating (1 to 10)
-        if compound_score >= 0.5:
-            # Positive sentiment: 7-10
-            rating = 7 + (compound_score - 0.5) * 6
-        elif compound_score >= 0.1:
-            # Slightly positive: 5-7
-            rating = 5 + (compound_score - 0.1) * 5
-        elif compound_score >= -0.1:
-            # Neutral: 4-6
-            rating = 5 + compound_score * 5
-        elif compound_score >= -0.5:
-            # Slightly negative: 2-5
-            rating = 2 + (compound_score + 0.5) * 6
+        # If there's significant negativity, lower the rating regardless of compound
+        if neg_score > 0.3:
+            # Strong negative words present, rate very low
+            rating = 1 + (1 - neg_score) * 3
         else:
-            # Negative sentiment: 1-3
-            rating = 1 + (compound_score + 1) * 2
+            # Map compound score (-1 to 1) to rating (1 to 10)
+            if compound_score >= 0.5:
+                # Very positive: 8-10
+                rating = 8 + (compound_score - 0.5) * 4
+            elif compound_score >= 0.1:
+                # Positive: 6-8
+                rating = 6 + (compound_score - 0.1) * 5
+            elif compound_score >= -0.1:
+                # Neutral: 4-6
+                rating = 5 + compound_score * 5
+            elif compound_score >= -0.5:
+                # Negative: 2-4
+                rating = 4 + (compound_score + 0.1) * 6
+            else:
+                # Very negative: 1-2
+                rating = 1 + (compound_score + 1)
         
         return max(1, min(10, round(rating, 1)))
     
